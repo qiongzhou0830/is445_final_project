@@ -11,25 +11,26 @@ import altair as alt
 import pandas as pd
 import numpy as np
 
+st.set_page_config(
+    page_title='Credit Card Fraud Analysis',
+    layout='wide'
+)
+
 st.title('Does Spending More Mean a Higher Risk of Credit Card Fraud?')
-st.write('By Yifei Yu, Qiong Zhou')
-dates = pd.date_range('2018-04-01', '2018-09-30')
-data = []
-for date in dates:
-    day = date.strftime('%Y-%m-%d')
-    url = 'https://raw.githubusercontent.com/Fraud-Detection-Handbook/simulated-data-raw/main/data/' + day + '.pkl'
-    data.append(pd.read_pickle(url))
-df = pd.concat(data, ignore_index=True)
+st.write('By Qiong Zhou, Yifei Yu')
 
 @st.cache_data
 def load_data():
     dates = pd.date_range('2018-04-01', '2018-09-30')
     data = []
+
     for date in dates:
         day = date.strftime('%Y-%m-%d')
         url = 'https://raw.githubusercontent.com/Fraud-Detection-Handbook/simulated-data-raw/main/data/' + day + '.pkl'
         data.append(pd.read_pickle(url))
+
     return pd.concat(data, ignore_index=True)
+
 df = load_data()
 
 df['Month'] = df['TX_DATETIME'].dt.strftime('%Y-%m')
