@@ -43,46 +43,126 @@ st.write(''' Fraud can hit any credit card transaction. But is it equally likely
 
 amount = df.groupby('TX_FRAUD')['TX_AMOUNT'].median().reset_index()
 
-amount['TX_FRAUD'] = amount['TX_FRAUD'].map({ 0: 'Normal', 1: 'Fraudulent'})
+amount['TX_FRAUD'] = amount['TX_FRAUD'].map({
+    0: 'Normal',
+    1: 'Fraudulent'
+})
 
 chart1 = alt.Chart(amount).mark_bar().encode(
-    x=alt.X('TX_FRAUD:N', title='Transaction Type',axis=alt.Axis(labelAngle=0)),y=alt.Y('TX_AMOUNT:Q', title='Median Transaction Amount ($)'),color=alt.Color('TX_FRAUD:N', title='Transaction Type')
+    x=alt.X(
+        'TX_FRAUD:N',
+        title='Transaction Type',
+        sort=['Normal', 'Fraudulent'],
+        axis=alt.Axis(labelAngle=0)
+    ),
+    y=alt.Y(
+        'TX_AMOUNT:Q',
+        title='Median Transaction Amount ($)'
+    ),
+    color=alt.Color(
+        'TX_FRAUD:N',
+        title='Transaction Type',
+        scale=alt.Scale(
+            domain=['Normal', 'Fraudulent'],
+            range=['steelblue', 'tomato']
+        ),
+        legend=None
+    ),
+    tooltip=[
+        alt.Tooltip('TX_FRAUD:N', title='Transaction Type'),
+        alt.Tooltip('TX_AMOUNT:Q', title='Median Amount ($)', format='.2f')
+    ]
 ).properties(
-    title='How Much Do Fraudulent Transactions Cost?',width=700,height=400
+    title='How Much Do Fraudulent Transactions Cost?',
+    width=700,
+    height=400
 )
 
-st.altair_chart(chart1, use_container_width=True)
+labels1 = chart1.mark_text(
+    dy=-12,
+    size=14
+).encode(
+    text=alt.Text('TX_AMOUNT:Q', format='$.2f')
+)
 
-st.write('''Fraudulent transactions in our data tend to be bigger: the median is $72.22, against $44.49 for normal ones. Does that make a big purchase riskier? Not necessarily. 
-         To check, we split transactions into amount ranges and compare the fraud rate within each range, month by mont''')
+st.altair_chart(chart1 + labels1, use_container_width=True)
+st.caption('Source: Fraud Detection Handbook, simulated transaction data (2018). Visualization created by the authors.')
 
-fraud_rate = df.groupby(['Month', 'Amount_Range'], observed=True)['TX_FRAUD'].mean().reset_index()
+normal_median = amount[amount['TX_FRAUD'] == 'Normal']['TX_AMOUNT'].iloc[0]
+fraud_median = amount[amount['TX_FRAUD'] == 'Fraudulent']['TX_AMOUNT'].iloc[0]
+
+st.write(f'''Fraudulent transactions in our simulated data tend to be larger:
+the median is ${fraud_median:.2f}, compared with ${normal_median:.2f}
+for normal transactions. Does that make a large purchase riskier?
+Not necessarily. To explore this question, we group transactions by
+amount and compare the percentage that were fraudulent in each
+amount range, month by month.''')
+
+fraud_rate = df.groupby(
+    ['Month', 'Amount_Range'],
+    observed=True
+)['TX_FRAUD'].mean().reset_index()
+
 fraud_rate['TX_FRAUD'] = fraud_rate['TX_FRAUD'] * 100
-fraud_rate = fraud_rate.rename(columns={'TX_FRAUD': 'Fraud_Rate'})
 
-month = st.selectbox('Choose a month', sorted(fraud_rate['Month'].unique()))
+fraud_rate = fraud_rate.rename(
+    columns={'TX_FRAUD': 'Fraud_Rate'}
+)
+
+st.subheader('Explore Fraud Risk by Month')
+
+st.write('Choose a month below to compare fraud rates across different transaction amount ranges.')
+
+month = st.selectbox(
+    'Choose a month',
+    sorted(fraud_rate['Month'].unique())
+)
 
 filtered = fraud_rate[fraud_rate['Month'] == month]
 
-chart2 = alt.Chart(filtered).mark_bar(color='steelblue').encode(
-    x=alt.X('Amount_Range:N',title='Transaction Amount ($)',sort=['0-25', '25-50', '50-100', '100-200', '200+'],axis=alt.Axis(labelAngle=0)),
-    y=alt.Y('Fraud_Rate:Q', title='Fraud Rate (%)'),
-    tooltip=['Amount_Range:N', 'Fraud_Rate:Q']
+chart2 = alt.Chart(filtered).mark_bar(
+    color='steelblue'
+).encode(
+    x=alt.X(
+        'Amount_Range:N',
+        title='Transaction Amount ($)',
+        sort=['0-25', '25-50', '50-100', '100-200', '200+'],
+        axis=alt.Axis(labelAngle=0)
+    ),
+    y=alt.Y(
+        'Fraud_Rate:Q',
+        title='Fraud Rate (%)',
+        scale=alt.Scale(domain=[0, 70])
+    ),
+    tooltip=[
+        alt.Tooltip('Month:N', title='Month'),
+        alt.Tooltip('Amount_Range:N', title='Amount Range ($)'),
+        alt.Tooltip('Fraud_Rate:Q', title='Fraud Rate (%)', format='.2f')
+    ]
 ).properties(
-    title='How Does Fraud Risk Change with Transaction Amount?',width=700,height=400)
+    title='How Does Fraud Risk Change with Transaction Amount?',
+    width=700,
+    height=400
+)
 
-text = chart2.mark_text(dy=-10, color='white',size=14).encode(text=alt.Text('Fraud_Rate:Q', format='.2f'))
+labels2 = chart2.mark_text(
+    dy=-12,
+    size=14
+).encode(
+    text=alt.Text('Fraud_Rate:Q', format='.2f')
+)
 
-st.altair_chart(chart2 + text, use_container_width=True)
+st.altair_chart(chart2 + labels2, use_container_width=True)
+st.caption('Source: Fraud Detection Handbook, simulated transaction data (2018). Visualization created by the authors.')
 
-st.write('''Whichever month you pick, the same pattern stands out.
-         Transactions below 200 dollars have a fraud rate of around
-         1 percent or less, while those of 200 dollars or more have a rate
-         close to 60%. Part of this difference comes from how the
-         simulated data was created,  as transactions above 220 dollars
-         are automatically labeled as fraud. But do fraudulent
-         transactions also tend to be larger in the real world?
-         To explore this, we turn to data from the European Central Bank.''')
+st.write('''Across all six months, transactions below $200 have fraud
+rates of around 1% or less, while transactions of $200 or more have
+fraud rates close to 60% in our simulated dataset. However, this
+pattern is partly influenced by the rules used to generate the data.
+It should not be interpreted as the actual probability of fraud for
+a $200 purchase. To see whether fraudulent transactions also tend
+to be larger in the real world, we turn to data from the European
+Central Bank.''')
 
 st.subheader('What Does Fraud Look Like in the Real World?')
 
@@ -92,21 +172,52 @@ ecb = pd.DataFrame({
     'All Transactions': [63, 59, 57, 55, 52]
 })
 
-line1 = alt.Chart(ecb).mark_line(
-    color='tomato', point=True
-).encode(
-    x=alt.X('Year:O', title='Year'),
-    y=alt.Y('Fraudulent:Q', title='Average Transaction Amount (€)')
+ecb_long = ecb.melt(
+    id_vars=['Year'],
+    var_name='Transaction Type',
+    value_name='Average Amount'
 )
 
-line2 = alt.Chart(ecb).mark_line(
-    color='steelblue', point=True
-).encode(
-    x=alt.X('Year:O', title='Year'),
-    y=alt.Y('All Transactions:Q', title='Average Transaction Amount (€)')
+transaction_type = st.selectbox(
+    'Choose a transaction type',
+    ['Both', 'Fraudulent', 'All Transactions']
 )
 
-chart3 = (line1 + line2).properties(
+if transaction_type == 'Both':
+    ecb_filtered = ecb_long
+else:
+    ecb_filtered = ecb_long[
+        ecb_long['Transaction Type'] == transaction_type
+    ]
+
+chart3 = alt.Chart(ecb_filtered).mark_line(
+    point=True
+).encode(
+    x=alt.X(
+        'Year:O',
+        title='Year',
+        axis=alt.Axis(labelAngle=0)
+    ),
+    y=alt.Y(
+        'Average Amount:Q',
+        title='Average Transaction Amount (€)',
+        scale=alt.Scale(domain=[0, 150])
+    ),
+    color=alt.Color(
+        'Transaction Type:N',
+        title='Transaction Type',
+        scale=alt.Scale(
+            domain=['Fraudulent', 'All Transactions'],
+            range=['tomato', 'steelblue']
+        )
+    ),
+    tooltip=[
+        alt.Tooltip('Year:O', title='Year'),
+        alt.Tooltip('Transaction Type:N'),
+        alt.Tooltip('Average Amount:Q',
+                    title='Average Amount (€)')
+    ]
+).properties(
     title='Average Card Transaction Amounts in SEPA',
     width=700,
     height=400
@@ -114,30 +225,40 @@ chart3 = (line1 + line2).properties(
 
 st.altair_chart(chart3, use_container_width=True)
 
-st.write('Red: Fraudulent transactions. Blue: All card transactions.')
+st.caption('SEPA stands for the Single Euro Payments Area.')
 
 st.write('Source: [ECB – Seventh Report on Card Fraud (2021), Chart 2, Page 8](https://www.ecb.europa.eu/pub/pdf/cardfraud/ecb.cardfraudreport202110~cac4c418e8.en.pdf#page=9)')
 
-st.write('''The real-world data shows a similar pattern. From 2015
-         to 2019, fraudulent card transactions consistently had a
-         higher average amount than card transactions overall, although
-         the gap became smaller over time. The ECB uses average amounts
-         rather than medians, so the figures are not directly comparable
-         to our first chart. Still, both datasets suggest that transaction
-         amount is worth paying attention to when studying fraud.
-         A large purchase alone, however, is not enough to determine
-         whether a transaction is fraudulent.''')
+st.subheader('So What Can We Learn?')
 
-st.subheader('Data Sources')
+st.write('''The real-world data shows that fraudulent card transactions
+had a higher average amount than card transactions overall from 2015
+to 2019, although the gap became smaller over time. The ECB reports
+average amounts rather than medians, so the figures are not directly
+comparable to our first chart.
 
-st.write('[Simulated Credit Card Transactions – Fraud Detection Handbook](https://github.com/Fraud-Detection-Handbook/simulated-data-raw/tree/main/data)')
+Both datasets suggest that transaction amount is worth considering
+when studying fraud. However, the ECB data does not tell us the
+probability of fraud at different spending levels. A large purchase
+alone is not enough to determine whether a transaction is fraudulent.''')
 
-st.write('[Transaction Data Simulator – Fraud Scenarios](https://fraud-detection-handbook.github.io/fraud-detection-handbook/Chapter_3_GettingStarted/SimulatedDataset.html)')
+st.subheader('Data Sources and Citations')
 
-st.write('[European Central Bank – Seventh Report on Card Fraud](https://www.ecb.europa.eu/pub/pdf/cardfraud/ecb.cardfraudreport202110~cac4c418e8.en.pdf)')
+st.markdown('''
+- [Simulated Credit Card Transactions – Fraud Detection Handbook](https://github.com/Fraud-Detection-Handbook/simulated-data-raw/tree/main/data)
 
-st.write('All three visualizations were created by the authors.')
+- [Transaction Data Simulator – Fraud Scenarios](https://fraud-detection-handbook.github.io/fraud-detection-handbook/Chapter_3_GettingStarted/SimulatedDataset.html)
 
+- [European Central Bank – Seventh Report on Card Fraud (2021), Chart 2, Page 8](https://www.ecb.europa.eu/pub/pdf/cardfraud/ecb.cardfraudreport202110~cac4c418e8.en.pdf#page=9)
+''')
 
+st.write('''All three visualizations were created by Yifei Yu
+and Qiong Zhou. The first and second visualizations use
+the simulated transaction dataset. The third visualization
+was recreated using data from Chart 2 of the ECB report.''')
+
+st.markdown('''
+[View the Python code used to create all three visualizations](https://github.com/qiongzhou0830/is445_final_project/blob/main/streamlit_app.py)
+''')
 
 
