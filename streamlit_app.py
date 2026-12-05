@@ -5,12 +5,13 @@
 # 4. Open a Simple Browswer with View --> Command Palette --> Simple Browser: Show
 # 5. use the URL from prior steps as intput into this simple browser
 
-
 import streamlit as st
 import altair as alt
 import pandas as pd
 import numpy as np
 
+
+# Page setup
 st.set_page_config(
     page_title='Credit Card Fraud Analysis',
     layout='wide'
@@ -19,6 +20,8 @@ st.set_page_config(
 st.title('Does Spending More Mean a Higher Risk of Credit Card Fraud?')
 st.write('By Qiong Zhou, Yifei Yu')
 
+
+# Load and prepare data
 @st.cache_data
 def load_data():
     dates = pd.date_range('2018-04-01', '2018-09-30')
@@ -29,18 +32,31 @@ def load_data():
         url = 'https://raw.githubusercontent.com/Fraud-Detection-Handbook/simulated-data-raw/main/data/' + day + '.pkl'
         data.append(pd.read_pickle(url))
 
-    return pd.concat(data, ignore_index=True)
+    df = pd.concat(data, ignore_index=True)
+
+    df['Month'] = df['TX_DATETIME'].dt.strftime('%Y-%m')
+    df['Hour'] = df['TX_DATETIME'].dt.hour
+
+    df['Amount_Range'] = pd.cut(
+        df['TX_AMOUNT'],
+        bins=[0, 25, 50, 100, 200, np.inf],
+        labels=['0-25', '25-50', '50-100', '100-200', '200+'],
+        right=False
+    )
+
+    return df
 
 df = load_data()
 
-df['Month'] = df['TX_DATETIME'].dt.strftime('%Y-%m')
-df['Hour'] = df['TX_DATETIME'].dt.hour
-df['Amount_Range'] = pd.cut(df['TX_AMOUNT'],bins=[0, 25, 50, 100, 200, np.inf],labels=['0-25', '25-50', '50-100', '100-200', '200+'],right=False)
 
-st.write(''' Fraud can hit any credit card transaction. But is it equally likely for all of them? 
-         We looked at more than 1.75 million simulated transactions from April to September 2018 to find out, paying most attention to two things: 
-         how much each transaction was for, and when it happened. ''')
+# Introduction
+st.write('''Fraud can affect any credit card transaction. But is it equally
+likely for all of them? We looked at more than 1.75 million simulated
+transactions from April to September 2018 to explore how fraud rates
+vary with transaction amount and time.''')
 
+
+# Chart 1
 amount = df.groupby('TX_FRAUD')['TX_AMOUNT'].median().reset_index()
 
 amount['TX_FRAUD'] = amount['TX_FRAUD'].map({
@@ -73,7 +89,7 @@ chart1 = alt.Chart(amount).mark_bar().encode(
         alt.Tooltip('TX_AMOUNT:Q', title='Median Amount ($)', format='.2f')
     ]
 ).properties(
-    title='How Much Do Fraudulent Transactions Cost?',
+    title='Are Fraudulent Transactions Larger?',
     width=700,
     height=400
 )
@@ -82,12 +98,16 @@ labels1 = chart1.mark_text(
     dy=-12,
     size=14
 ).encode(
-    text=alt.Text('TX_AMOUNT:Q', format='$.2f')
+    text=alt.Text('TX_AMOUNT:Q', format='$.2f'),
+    color=alt.value('#808080')
 )
 
 st.altair_chart(chart1 + labels1, use_container_width=True)
+
 st.caption('Source: Fraud Detection Handbook, simulated transaction data (2018). Visualization created by the authors.')
 
+
+# Connective paragraph 1
 normal_median = amount[amount['TX_FRAUD'] == 'Normal']['TX_AMOUNT'].iloc[0]
 fraud_median = amount[amount['TX_FRAUD'] == 'Fraudulent']['TX_AMOUNT'].iloc[0]
 
@@ -98,6 +118,8 @@ Not necessarily. To explore this question, we group transactions by
 amount and compare the percentage that were fraudulent in each
 amount range, month by month.''')
 
+
+# Chart 2
 fraud_rate = df.groupby(
     ['Month', 'Amount_Range'],
     observed=True
@@ -111,7 +133,7 @@ fraud_rate = fraud_rate.rename(
 
 st.subheader('Explore Fraud Risk by Month')
 
-st.write('Choose a month below to compare fraud rates across different transaction amount ranges.')
+st.write('Choose a month below to compare fraud rates across different transaction amount ranges. Hover over a bar to see its exact fraud rate.')
 
 month = st.selectbox(
     'Choose a month',
@@ -147,14 +169,18 @@ chart2 = alt.Chart(filtered).mark_bar(
 
 labels2 = chart2.mark_text(
     dy=-12,
-    size=14
+    size=14,
+    color='#808080'
 ).encode(
     text=alt.Text('Fraud_Rate:Q', format='.2f')
 )
 
 st.altair_chart(chart2 + labels2, use_container_width=True)
+
 st.caption('Source: Fraud Detection Handbook, simulated transaction data (2018). Visualization created by the authors.')
 
+
+# Connective paragraph 2
 st.write('''Across all six months, transactions below $200 have fraud
 rates of around 1% or less, while transactions of $200 or more have
 fraud rates close to 60% in our simulated dataset. However, this
@@ -164,7 +190,11 @@ a $200 purchase. To see whether fraudulent transactions also tend
 to be larger in the real world, we turn to data from the European
 Central Bank.''')
 
+
+# Chart 3
 st.subheader('What Does Fraud Look Like in the Real World?')
+
+st.write('Choose a transaction type to explore how average card transaction amounts changed from 2015 to 2019.')
 
 ecb = pd.DataFrame({
     'Year': [2015, 2016, 2017, 2018, 2019],
@@ -214,8 +244,11 @@ chart3 = alt.Chart(ecb_filtered).mark_line(
     tooltip=[
         alt.Tooltip('Year:O', title='Year'),
         alt.Tooltip('Transaction Type:N'),
-        alt.Tooltip('Average Amount:Q',
-                    title='Average Amount (€)')
+        alt.Tooltip(
+            'Average Amount:Q',
+            title='Average Amount (€)',
+            format='.2f'
+        )
     ]
 ).properties(
     title='Average Card Transaction Amounts in SEPA',
@@ -229,6 +262,7 @@ st.caption('SEPA stands for the Single Euro Payments Area.')
 
 st.write('Source: [ECB – Seventh Report on Card Fraud (2021), Chart 2, Page 8](https://www.ecb.europa.eu/pub/pdf/cardfraud/ecb.cardfraudreport202110~cac4c418e8.en.pdf#page=9)')
 
+# Conclusion
 st.subheader('So What Can We Learn?')
 
 st.write('''The real-world data shows that fraudulent card transactions
@@ -242,6 +276,7 @@ when studying fraud. However, the ECB data does not tell us the
 probability of fraud at different spending levels. A large purchase
 alone is not enough to determine whether a transaction is fraudulent.''')
 
+# Data sources and citations
 st.subheader('Data Sources and Citations')
 
 st.markdown('''
@@ -252,13 +287,11 @@ st.markdown('''
 - [European Central Bank – Seventh Report on Card Fraud (2021), Chart 2, Page 8](https://www.ecb.europa.eu/pub/pdf/cardfraud/ecb.cardfraudreport202110~cac4c418e8.en.pdf#page=9)
 ''')
 
-st.write('''All three visualizations were created by Yifei Yu
-and Qiong Zhou. The first and second visualizations use
+st.write('''All three visualizations were created by Qiong Zhou
+and Yifei Yu. The first and second visualizations use
 the simulated transaction dataset. The third visualization
 was recreated using data from Chart 2 of the ECB report.''')
 
 st.markdown('''
 [View the Python code used to create all three visualizations](https://github.com/qiongzhou0830/is445_final_project/blob/main/streamlit_app.py)
 ''')
-
-
