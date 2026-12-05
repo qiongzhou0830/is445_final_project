@@ -32,4 +32,4 @@ streamlit run streamlit_app.py
 
 ## Streamlit App
 
-Link to be added after deployment.
+https://is445finalproject-bw9rhqhhcwydcky3uefevc.streamlit.app/
