@@ -184,8 +184,8 @@ st.caption('Source: Fraud Detection Handbook, simulated transaction data (2018).
 st.write('''Across all six months, transactions below $200 have fraud
 rates of around 1% or less, while transactions of $200 or more have
 fraud rates close to 60% in our simulated dataset. However, this
-pattern is partly influenced by the rules used to generate the data.
-It should not be interpreted as the actual probability of fraud for
+pattern is partly influenced by the rules used to generate the data-transactions over $200 would be marked as fraud.
+So it should not be interpreted as the actual probability of fraud for
 a $200 purchase. To see whether fraudulent transactions also tend
 to be larger in the real world, we turn to data from the European
 Central Bank.''')
