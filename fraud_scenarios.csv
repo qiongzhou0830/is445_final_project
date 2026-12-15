@@ -1,0 +1,12 @@
+Amount_Range,TX_FRAUD_SCENARIO,Fraud_Count,Percentage
+0-25,Compromised Terminal,2627,93.62081254454739
+0-25,Compromised Card,179,6.379187455452602
+25-50,Compromised Terminal,2247,85.8288770053476
+25-50,Compromised Card,371,14.171122994652407
+50-100,Compromised Terminal,2961,82.27285357043624
+50-100,Compromised Card,638,17.727146429563767
+100-200,Compromised Terminal,1226,55.27502254283137
+100-200,Compromised Card,992,44.72497745716862
+200+,Amount-based Fraud,973,28.28488372093023
+200+,Compromised Terminal,16,0.46511627906976744
+200+,Compromised Card,2451,71.25

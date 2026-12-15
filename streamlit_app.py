@@ -5,10 +5,11 @@
 # 4. Open a Simple Browswer with View --> Command Palette --> Simple Browser: Show
 # 5. use the URL from prior steps as intput into this simple browser
 
+from pathlib import Path
+
 import streamlit as st
 import altair as alt
 import pandas as pd
-import numpy as np
 
 
 # Page setup
@@ -21,32 +22,12 @@ st.title('Beyond the Price Tag: What Makes a Credit Card Transaction Risky?')
 st.write('By Qiong Zhou, Yifei Yu')
 
 
-# Load and prepare data
-@st.cache_data
-def load_data():
-    dates = pd.date_range('2018-04-01', '2018-09-30')
-    data = []
-
-    for date in dates:
-        day = date.strftime('%Y-%m-%d')
-        url = 'https://raw.githubusercontent.com/Fraud-Detection-Handbook/simulated-data-raw/main/data/' + day + '.pkl'
-        data.append(pd.read_pickle(url))
-
-    df = pd.concat(data, ignore_index=True)
-
-    df['Month'] = df['TX_DATETIME'].dt.strftime('%Y-%m')
-    df['Hour'] = df['TX_DATETIME'].dt.hour
-
-    df['Amount_Range'] = pd.cut(
-        df['TX_AMOUNT'],
-        bins=[0, 25, 50, 100, 200, np.inf],
-        labels=['0-25', '25-50', '50-100', '100-200', '200+'],
-        right=False
-    )
-
-    return df
-
-df = load_data()
+# Load the tables from data_preparation.ipynb
+data = Path(__file__).parent / 'data'
+amount = pd.read_csv(data / 'median_amount.csv')
+fraud_rate = pd.read_csv(data / 'monthly_fraud.csv')
+hourly = pd.read_csv(data / 'hourly_fraud.csv')
+scenario = pd.read_csv(data / 'fraud_scenarios.csv')
 
 
 # Introduction
@@ -59,13 +40,6 @@ and compare our findings with real-world card fraud statistics.''')
 
 
 # Chart 1: Median transaction amount
-amount = df.groupby('TX_FRAUD')['TX_AMOUNT'].median().reset_index()
-
-amount['TX_FRAUD'] = amount['TX_FRAUD'].map({
-    0: 'Normal',
-    1: 'Fraudulent'
-})
-
 chart1 = alt.Chart(amount).mark_bar().encode(
     x=alt.X(
         'TX_FRAUD:N',
@@ -123,33 +97,6 @@ amount range, month by month.''')
 # Chart 2: Fraud rate by month and amount
 st.subheader('Explore Fraud Risk by Month and Amount')
 st.write('Explore how fraud rates vary across transaction amount ranges and months. Use the dropdown to include or exclude transactions over $220. Hover over any cell to see the fraud rate and transaction counts. Click on a cell to explore how fraud rates vary throughout the day.')
-
-fraud_data = []
-hourly_data = []
-
-for analysis_type in ['All Transactions', 'Exclude Transactions Over $220']:
-    if analysis_type == 'All Transactions':
-        selected_df = df
-    else:
-        selected_df = df[df['TX_AMOUNT'] <= 220]
-
-    fraud_rate = selected_df.groupby(['Month', 'Amount_Range'])['TX_FRAUD'].mean().reset_index()
-    fraud_rate['TX_FRAUD'] = fraud_rate['TX_FRAUD'] * 100
-    fraud_rate = fraud_rate.rename(columns={'TX_FRAUD': 'Fraud_Rate'})
-    fraud_rate['Transaction_Count'] = selected_df.groupby(['Month', 'Amount_Range'])['TX_FRAUD'].count().values
-    fraud_rate['Fraud_Count'] = selected_df.groupby(['Month', 'Amount_Range'])['TX_FRAUD'].sum().values
-    fraud_rate['Analysis_Type'] = analysis_type
-    fraud_data.append(fraud_rate)
-
-    hourly = selected_df.groupby(['Month', 'Amount_Range', 'Hour'])['TX_FRAUD'].sum().reset_index()
-    hourly = hourly.rename(columns={'TX_FRAUD': 'Fraud_Count'})
-    hourly['Transaction_Count'] = selected_df.groupby(['Month', 'Amount_Range', 'Hour'])['TX_FRAUD'].count().values
-    hourly['Fraud_Rate'] = hourly['Fraud_Count'] / hourly['Transaction_Count'] * 100
-    hourly['Analysis_Type'] = analysis_type
-    hourly_data.append(hourly)
-
-fraud_rate = pd.concat(fraud_data, ignore_index=True)
-hourly = pd.concat(hourly_data, ignore_index=True)
 
 dropdown = alt.binding_select(
     options=['All Transactions', 'Exclude Transactions Over $220'],
@@ -222,19 +169,6 @@ st.write('''Fraud rates generally increase with transaction amount. Excluding tr
 # Chart 4: Fraud scenarios by amount
 st.subheader('What Is Behind These Fraud Patterns?')
 st.write('Compare the three fraud scenarios across different transaction amount ranges. Each bar shows the percentage of fraudulent transactions attributed to each recorded scenario.')
-
-fraud_only = df[df['TX_FRAUD'] == 1]
-
-scenario = fraud_only.groupby(['Amount_Range', 'TX_FRAUD_SCENARIO'])['TX_FRAUD'].count().reset_index()
-scenario = scenario.rename(columns={'TX_FRAUD': 'Fraud_Count'})
-
-scenario['Percentage'] = scenario['Fraud_Count'] / scenario.groupby('Amount_Range')['Fraud_Count'].transform('sum') * 100
-
-scenario['TX_FRAUD_SCENARIO'] = scenario['TX_FRAUD_SCENARIO'].map({
-    1: 'Amount-based Fraud',
-    2: 'Compromised Terminal',
-    3: 'Compromised Card'
-})
 
 chart4 = alt.Chart(scenario).mark_bar().encode(
     alt.X('Amount_Range:O', title='Transaction Amount ($)', sort=['0-25', '25-50', '50-100', '100-200', '200+'], axis=alt.Axis(labelAngle=0)),
